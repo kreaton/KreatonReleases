@@ -7,7 +7,7 @@
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="12.5"
         WindowStartupLocation="CenterScreen" Loaded="Window_Loaded" Closing="Window_Closing"
         StateChanged="Window_StateChanged">
-    <!-- No Windows title bar (as in MD LightView): the masthead moves the window and holds the window buttons. -->
+    <!-- No Windows title bar (as in Markdown View): the masthead moves the window and holds the window buttons. -->
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="69" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
