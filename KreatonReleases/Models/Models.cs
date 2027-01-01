@@ -58,6 +58,18 @@ public static class VersionUtil
     }
 }
 
+/// <summary>A version to sort by: 1.0.10 comes after 1.0.9, and no version at all comes first.</summary>
+public readonly record struct VersionKey(string? Text) : IComparable<VersionKey>, IComparable
+{
+    public int CompareTo(VersionKey other)
+    {
+        bool has = !string.IsNullOrWhiteSpace(Text), otherHas = !string.IsNullOrWhiteSpace(other.Text);
+        return has && otherHas ? VersionUtil.Compare(Text, other.Text) : has.CompareTo(otherHas);
+    }
+
+    public int CompareTo(object? obj) => obj is VersionKey other ? CompareTo(other) : 1;
+}
+
 public static class PackageSelector
 {
     static readonly Regex VelopackSetup = new(@"^(?<id>.+)-(?<ch>[^-]+)-Setup\.exe$", RegexOptions.IgnoreCase | RegexOptions.Compiled);

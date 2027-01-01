@@ -29,6 +29,8 @@ public sealed class PackageItem : INotifyPropertyChanged
     public string Title => Card?.Title is { Length: > 0 } t ? t : Repo;
     public string Tagline => Card?.Tagline ?? "";
     public bool HasTagline => Tagline.Length > 0;
+    /// <summary>One line on what the program is, for the list and the icons.</summary>
+    public string Summary => HasTagline ? Tagline : Description;
     public string Description => Card?.Description is { Length: > 0 } d ? d : _repoDescription;
     public IReadOnlyList<string> Tags => Card?.Tags ?? (Language.Length > 0 ? [Language] : []);
     public Uri? VideoUri => Card?.Video;
@@ -47,7 +49,8 @@ public sealed class PackageItem : INotifyPropertyChanged
         "#0c8599", "#e64980", "#3b5bdb", "#8c1f3c", "#1d7a4b", "#c8102e",
     }.Select(c => { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(c)); b.Freeze(); return (Brush)b; }).ToArray();
 
-    public void ApplyCard(CatalogEntry? card)
+    /// <param name="plainIcon">The icon of a program the page has no card for.</param>
+    public void ApplyCard(CatalogEntry? card, string? plainIcon = null)
     {
         Card = card;
         int accent = card?.Accent ?? 0;
@@ -56,7 +59,7 @@ public sealed class PackageItem : INotifyPropertyChanged
             : Palette[(int)((uint)StringComparer.OrdinalIgnoreCase.GetHashCode(Repo) % Palette.Length)];
         Icon = null;
         _iconFromCard = false;
-        if (card?.IconPath is { } path && File.Exists(path))
+        if ((card?.IconPath ?? plainIcon) is { } path && File.Exists(path))
         {
             try
             {
@@ -183,6 +186,17 @@ public sealed class PackageItem : INotifyPropertyChanged
     public string LatestTip => Release?.Published is { } p
         ? $"Latest release {LatestVersion}, published {p.LocalDateTime:dddd d MMMM yyyy HH:mm}" : "";
 
+    public string ReleasedDate => Release?.Published is { } p && HasPackage ? p.LocalDateTime.ToString("d MMM yyyy") : "";
+
+    /// <summary>What a click on the program's icon does.</summary>
+    public string TileTip =>
+        Busy ? BusyText :
+        IsSelf ? StatusText :
+        UpdateAvailable ? $"Version {LatestVersion} is out. Right-click to update, click to start." :
+        ShowLaunch ? "Click to start" :
+        Installed != null ? "Installed" :
+        HasPackage ? "Click to install" : NoActionText;
+
     /// <summary>Days since the latest release came out; null when it isn't known.</summary>
     public double? ReleaseAgeDays => Release?.Published is { } p ? (DateTimeOffset.Now - p).TotalDays : null;
 
@@ -207,6 +221,8 @@ public sealed class PackageItem : INotifyPropertyChanged
 
     // ---- for sorting ----
     public DateTimeOffset Published => Release?.Published ?? DateTimeOffset.MinValue;
+    public VersionKey LatestKey => new(Release != null && HasPackage ? Release.Tag : null);
+    public VersionKey InstalledKey => new(Installed?.Version);
     /// <summary>Updates first, then the rest installed, then not installed.</summary>
     public int StateRank => UpdateAvailable ? 0 : Installed != null ? 1 : HasPackage ? 2 : 3;
     /// <summary>Shown on the card while something happens or when something went wrong.</summary>

@@ -34,6 +34,10 @@ The apps you install from inside Kreaton Releases don't get those warnings: the 
 ## What it does
 
 - One compact card per app: icon, name, tagline, description, tags and the app's colour, read from the store page and cached with its icons, so it also works offline
+- Three views, and the app remembers the one you used last:
+  - **Cards**, with the description and all the buttons
+  - **List**, one line per app. Click a column header to sort by name, status, version or release date, and again to turn the order around. Double-click a line, or press Enter on it, to start the app
+  - **Icons**, like the pinned apps in the Start menu. Click an icon to start the app, or to install it if it is dimmed. Right-click for the rest
 - Each card shows the **latest release**, with its version, date and age, and **Beta** for apps that only have pre-releases yet
 - **Install** or **Update**, **Launch** and **Uninstall** on every card, as ordinary Windows buttons; **Update all** updates everything that has a new version
 - Filter to **All**, **Installed**, **Updates**, **Not installed** or **Beta**, each with a count
@@ -50,6 +54,7 @@ The apps you install from inside Kreaton Releases don't get those warnings: the 
 | --- | --- |
 | Ctrl+F | Search |
 | Esc | Clear the search |
+| Ctrl+1, Ctrl+2, Ctrl+3 | Cards, list, icons |
 | F5 | Refresh: fetch the list again |
 | F1 | About |
 

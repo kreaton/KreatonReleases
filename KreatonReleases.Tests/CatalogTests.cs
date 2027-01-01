@@ -28,4 +28,9 @@ public class CatalogTests
         Assert.Equal(["Clipboard", "Markdown"], card.Entry.Tags);
         Assert.Equal("images/clipboardcollector.png", card.Icon);
     }
+
+    [Fact]
+    public void A_program_without_a_card_has_its_icon_beside_the_page() =>
+        Assert.Equal("https://kreaton.github.io/WindowsApps/images/mp3tagfromapi.png",
+            CatalogService.PlainIcon(new Uri("https://kreaton.github.io/WindowsApps/"), "Mp3TagFromApi").AbsoluteUri);
 }

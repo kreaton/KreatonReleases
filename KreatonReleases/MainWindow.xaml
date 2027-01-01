@@ -230,6 +230,141 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
+        <!-- List view: one line per app, sorted by clicking a column header -->
+        <Style x:Key="ListHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+            <Setter Property="Background" Value="{DynamicResource StoreTagBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource StoreInk}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        </Style>
+        <Style x:Key="ListCell" TargetType="DataGridCell">
+            <Setter Property="Foreground" Value="{DynamicResource StoreInk}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridCell">
+                        <Border Background="Transparent" Padding="10,0">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ListRow" TargetType="DataGridRow">
+            <Setter Property="Background" Value="{DynamicResource StoreSurface}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource StoreLine}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+            <EventSetter Event="MouseDoubleClick" Handler="Row_DoubleClick"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource StoreBg}"/>
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource StoreTagBg}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="SoftText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource StoreInkSoft}"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+
+        <!-- Icon view: the program's icon with its name under it, like the pinned apps in the Start menu -->
+        <Style x:Key="AppTile" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource StoreInk}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="4,12,4,8">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource StoreTagBg}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource StoreLine}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="TileTemplate" DataType="{x:Type local:PackageItem}">
+            <Button Style="{StaticResource AppTile}" Click="Tile_Click" AutomationProperties.Name="{Binding Title}">
+                <Button.ToolTip>
+                    <ToolTip MaxWidth="320">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding Summary}" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding TileTip}" TextWrapping="Wrap" Opacity="0.75" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </ToolTip>
+                </Button.ToolTip>
+                <Button.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Launch" Click="Launch_Click" IsEnabled="{Binding Idle}"
+                                  Visibility="{Binding ShowLaunch, Converter={StaticResource B2V}}"/>
+                        <MenuItem Header="{Binding PrimaryText}" Click="Primary_Click" IsEnabled="{Binding Idle}"
+                                  Visibility="{Binding HasPrimary, Converter={StaticResource B2V}}"/>
+                        <MenuItem Header="Uninstall" Click="Uninstall_Click" IsEnabled="{Binding Idle}"
+                                  Visibility="{Binding ShowUninstall, Converter={StaticResource B2V}}"/>
+                        <MenuItem Header="Watch the video" Click="Video_Click"
+                                  Visibility="{Binding HasVideo, Converter={StaticResource B2V}}"/>
+                        <MenuItem Header="Read more on GitHub" Click="ReadMore_Click"/>
+                    </ContextMenu>
+                </Button.ContextMenu>
+                <StackPanel>
+                    <Grid Width="56" Height="48">
+                        <Grid x:Name="Picture">
+                            <Image Source="{Binding Icon}" Width="44" Height="44" RenderOptions.BitmapScalingMode="HighQuality"
+                                   Visibility="{Binding HasIcon, Converter={StaticResource B2V}}"/>
+                            <Border x:Name="Monogram" Width="44" Height="44" CornerRadius="8" Background="{Binding Accent}">
+                                <TextBlock Text="{Binding Monogram}" FontSize="22" FontWeight="SemiBold" Foreground="White"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </Grid>
+                        <!-- An arrow: something to fetch. Accent colour for an update, quiet for a program that isn't installed. -->
+                        <Border x:Name="Mark" Width="18" Height="18" CornerRadius="9" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                Background="{DynamicResource StoreInkSoft}" BorderBrush="{DynamicResource StoreSurface}" BorderThickness="1.5"
+                                Visibility="{Binding HasPrimary, Converter={StaticResource B2V}}">
+                            <TextBlock x:Name="MarkGlyph" Text="&#xE896;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9"
+                                       Foreground="{DynamicResource StoreSurface}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </Grid>
+                    <ProgressBar Height="3" MinHeight="3" Width="56" Margin="0,4,0,0" Maximum="100" Value="{Binding Progress, Mode=OneWay}"
+                                 IsIndeterminate="{Binding Indeterminate, Mode=OneWay}"
+                                 Visibility="{Binding ProgressVisibility}"/>
+                    <TextBlock Text="{Binding Title}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                               LineHeight="16" LineStackingStrategy="BlockLineHeight" MaxHeight="32" Margin="0,6,0,0"/>
+                </StackPanel>
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding HasIcon}" Value="True">
+                    <Setter TargetName="Monogram" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsInstalled}" Value="False">
+                    <Setter TargetName="Picture" Property="Opacity" Value="0.45"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding UpdateAvailable}" Value="True">
+                    <Setter TargetName="Mark" Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                    <Setter TargetName="MarkGlyph" Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- The switch between cards, list and icons -->
+        <Style x:Key="ViewChip" TargetType="RadioButton" BasedOn="{StaticResource Chip}">
+            <Setter Property="GroupName" Value="View"/>
+            <Setter Property="Padding" Value="8,3,8,4"/>
+            <Setter Property="Margin" Value="0,0,3,4"/>
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+
         <SolidColorBrush x:Key="TitleHover" Color="#26FFFFFF" />
         <SolidColorBrush x:Key="TitlePressed" Color="#40FFFFFF" />
         <!-- Minimize, maximize and close: full height, like Windows' own -->
@@ -354,7 +489,7 @@
             </DockPanel>
         </Border>
 
-        <!-- The cards, on the page's dotted paper -->
+        <!-- The apps as cards, a list or icons, on the page's dotted paper -->
         <Grid Grid.Row="2">
             <Grid.Background>
                 <DrawingBrush TileMode="Tile" Viewport="0,0,22,22" ViewportUnits="Absolute" Stretch="None">
@@ -371,57 +506,192 @@
                 </DrawingBrush>
             </Grid.Background>
 
-            <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="24,14,24,24" MaxWidth="1600">
-                    <!-- Filters and order -->
-                    <DockPanel Margin="0,0,0,10">
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-                            <TextBlock Text="Released" Foreground="{DynamicResource StoreInkSoft}" VerticalAlignment="Center"
-                                       Margin="12,0,6,4"/>
-                            <ComboBox x:Name="ReleasedBox" Style="{StaticResource SmallCombo}" Width="140"
-                                      SelectionChanged="ReleasedBox_SelectionChanged" ToolTip="Only programs whose latest release is this recent">
-                                <ComboBoxItem Tag="0" Content="Any time" IsSelected="True"/>
-                                <ComboBoxItem Tag="7" Content="Last 7 days"/>
-                                <ComboBoxItem Tag="30" Content="Last 30 days"/>
-                                <ComboBoxItem Tag="91" Content="Last 3 months"/>
-                                <ComboBoxItem Tag="365" Content="Last year"/>
-                                <ComboBoxItem Tag="-365" Content="Over a year ago"/>
-                            </ComboBox>
-                            <TextBlock Text="Sort by" Foreground="{DynamicResource StoreInkSoft}" VerticalAlignment="Center"
-                                       Margin="14,0,6,4"/>
-                            <ComboBox x:Name="SortBox" Style="{StaticResource SmallCombo}" Width="170"
-                                      SelectionChanged="SortBox_SelectionChanged" ToolTip="The order of the cards">
-                                <ComboBoxItem Tag="Store" Content="The store's order"/>
-                                <ComboBoxItem Tag="Name" Content="Name"/>
-                                <ComboBoxItem Tag="Newest" Content="Newest release"/>
-                                <ComboBoxItem Tag="Oldest" Content="Oldest release"/>
-                                <ComboBoxItem Tag="State" Content="Updates, then installed"/>
-                            </ComboBox>
-                        </StackPanel>
-                        <WrapPanel x:Name="Chips">
-                            <RadioButton x:Name="ChipAll" Style="{StaticResource Chip}" IsChecked="True" Checked="Chip_Checked" Content="All"/>
-                            <RadioButton x:Name="ChipInstalled" Style="{StaticResource Chip}" Checked="Chip_Checked" Content="Installed"/>
-                            <RadioButton x:Name="ChipUpdates" Style="{StaticResource Chip}" Checked="Chip_Checked" Content="Updates"/>
-                            <RadioButton x:Name="ChipAvailable" Style="{StaticResource Chip}" Checked="Chip_Checked" Content="Not installed"/>
-                            <RadioButton x:Name="ChipBeta" Style="{StaticResource Chip}" Checked="Chip_Checked" Content="Beta"/>
-                            <!-- The tag picked on a card; click to drop it -->
-                            <Button x:Name="TagChip" Style="{StaticResource SmallButton}" Visibility="Collapsed" Click="ClearTag_Click"
-                                    Margin="6,0,0,4" ToolTip="Show all tags again">
-                                <TextBlock x:Name="TagChipText"/>
-                            </Button>
-                        </WrapPanel>
-                    </DockPanel>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
 
-                    <ItemsControl x:Name="Cards" ItemTemplate="{StaticResource CardTemplate}" Focusable="False">
+            <!-- Filters and order -->
+            <DockPanel Margin="24,14,24,10" MaxWidth="1600" SizeChanged="Filters_SizeChanged">
+                <WrapPanel x:Name="OrderPanel" DockPanel.Dock="Right" VerticalAlignment="Top">
+                    <TextBlock Text="Released" Foreground="{DynamicResource StoreInkSoft}" VerticalAlignment="Center"
+                               Margin="12,0,6,4"/>
+                    <ComboBox x:Name="ReleasedBox" Style="{StaticResource SmallCombo}" Width="140"
+                              SelectionChanged="ReleasedBox_SelectionChanged" ToolTip="Only programs whose latest release is this recent">
+                        <ComboBoxItem Tag="0" Content="Any time" IsSelected="True"/>
+                        <ComboBoxItem Tag="7" Content="Last 7 days"/>
+                        <ComboBoxItem Tag="30" Content="Last 30 days"/>
+                        <ComboBoxItem Tag="91" Content="Last 3 months"/>
+                        <ComboBoxItem Tag="365" Content="Last year"/>
+                        <ComboBoxItem Tag="-365" Content="Over a year ago"/>
+                    </ComboBox>
+                    <StackPanel x:Name="SortPanel" Orientation="Horizontal">
+                    <TextBlock Text="Sort by" Foreground="{DynamicResource StoreInkSoft}" VerticalAlignment="Center"
+                               Margin="14,0,6,4"/>
+                    <ComboBox x:Name="SortBox" Style="{StaticResource SmallCombo}" Width="170"
+                              SelectionChanged="SortBox_SelectionChanged" ToolTip="The order of the cards">
+                        <ComboBoxItem Tag="Store" Content="The store's order"/>
+                        <ComboBoxItem Tag="Name" Content="Name"/>
+                        <ComboBoxItem Tag="Newest" Content="Newest release"/>
+                        <ComboBoxItem Tag="Oldest" Content="Oldest release"/>
+                        <ComboBoxItem Tag="State" Content="Updates, then installed"/>
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="14,0,0,0">
+                    <RadioButton x:Name="ViewCards" Style="{StaticResource ViewChip}" Content="&#xF0E2;" Checked="View_Checked"
+                                 ToolTip="Cards (Ctrl+1)" AutomationProperties.Name="Cards"/>
+                    <RadioButton x:Name="ViewList" Style="{StaticResource ViewChip}" Content="&#xE8FD;" Checked="View_Checked"
+                                 ToolTip="List: click a column header to sort (Ctrl+2)" AutomationProperties.Name="List"/>
+                    <RadioButton x:Name="ViewIcons" Style="{StaticResource ViewChip}" Content="&#xE80A;" Checked="View_Checked"
+                                 ToolTip="Icons: click one to start the app (Ctrl+3)" AutomationProperties.Name="Icons" Margin="0,0,0,4"/>
+                </StackPanel>
+                </WrapPanel>
+                <WrapPanel x:Name="Chips">
+                    <RadioButton x:Name="ChipAll" Style="{StaticResource Chip}" IsChecked="True" Checked="Chip_Checked" Content="All"/>
+                    <RadioButton x:Name="ChipInstalled" Style="{StaticResource Chip}" Checked="Chip_Checked" Content="Installed"/>
+                    <RadioButton x:Name="ChipUpdates" Style="{StaticResource Chip}" Checked="Chip_Checked" Content="Updates"/>
+                    <RadioButton x:Name="ChipAvailable" Style="{StaticResource Chip}" Checked="Chip_Checked" Content="Not installed"/>
+                    <RadioButton x:Name="ChipBeta" Style="{StaticResource Chip}" Checked="Chip_Checked" Content="Beta"/>
+                    <!-- The tag picked on a card; click to drop it -->
+                    <Button x:Name="TagChip" Style="{StaticResource SmallButton}" Visibility="Collapsed" Click="ClearTag_Click"
+                            Margin="6,0,0,4" ToolTip="Show all tags again">
+                        <TextBlock x:Name="TagChipText"/>
+                    </Button>
+                </WrapPanel>
+            </DockPanel>
+
+            <!-- Cards -->
+            <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl x:Name="Cards" Margin="24,0,24,24" MaxWidth="1600" ItemTemplate="{StaticResource CardTemplate}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><local:CardGrid MinColumnWidth="290" Gap="12"/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- List -->
+            <Border x:Name="ListPane" Grid.Row="1" Margin="24,0,24,16" MaxWidth="1600" CornerRadius="8" Visibility="Collapsed"
+                    Background="{DynamicResource StoreSurface}" BorderBrush="{DynamicResource StoreLine}" BorderThickness="1"
+                    VerticalAlignment="Top">
+                <DataGrid x:Name="AppList" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False"
+                          CanUserResizeRows="False" HeadersVisibility="Column" GridLinesVisibility="None" SelectionMode="Single"
+                          RowHeight="40" Margin="1" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource StoreInk}"
+                          ColumnHeaderStyle="{StaticResource ListHeader}" CellStyle="{StaticResource ListCell}" RowStyle="{StaticResource ListRow}"
+                          Sorting="AppList_Sorting" PreviewKeyDown="AppList_PreviewKeyDown" AutomationProperties.Name="Apps">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="Name" SortMemberPath="Title" Width="210" MinWidth="120">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <DockPanel>
+                                        <Grid Width="26" Height="26" Margin="0,0,10,0">
+                                            <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality"
+                                                   Visibility="{Binding HasIcon, Converter={StaticResource B2V}}"/>
+                                            <TextBlock x:Name="Monogram" Text="{Binding Monogram}" FontSize="16" FontWeight="SemiBold"
+                                                       Foreground="{Binding Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Grid>
+                                        <Border DockPanel.Dock="Right" Style="{StaticResource Badge}" Background="#33E0B000" Margin="6,0,0,0"
+                                                Visibility="{Binding IsBeta, Converter={StaticResource B2V}}">
+                                            <TextBlock Text="Beta" FontSize="11" FontWeight="SemiBold"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding HasIcon}" Value="True">
+                                            <Setter TargetName="Monogram" Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="What it is" SortMemberPath="Summary" Width="*" MinWidth="130">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Summary}" Style="{StaticResource SoftText}">
+                                        <TextBlock.ToolTip>
+                                            <ToolTip MaxWidth="420"><TextBlock Text="{Binding Description}" TextWrapping="Wrap"/></ToolTip>
+                                        </TextBlock.ToolTip>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="Status" SortMemberPath="StateRank" Width="135" MinWidth="90">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock x:Name="Status" Text="{Binding StatusText}" ToolTip="{Binding StatusText}"
+                                                   Style="{StaticResource SoftText}"/>
+                                        <ProgressBar Height="3" MinHeight="3" Margin="0,3,0,0" Maximum="100" Value="{Binding Progress, Mode=OneWay}"
+                                                     IsIndeterminate="{Binding Indeterminate, Mode=OneWay}"
+                                                     Visibility="{Binding ProgressVisibility}"/>
+                                    </StackPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding UpdateAvailable}" Value="True">
+                                            <Setter TargetName="Status" Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                            <Setter TargetName="Status" Property="FontWeight" Value="SemiBold"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="Installed" SortMemberPath="InstalledKey" Width="90" MinWidth="70">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate><TextBlock Text="{Binding InstalledVersion}"/></DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="Latest" SortMemberPath="LatestKey" Width="90" MinWidth="70">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate><TextBlock Text="{Binding LatestVersion}"/></DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="Released" SortMemberPath="Published" Width="105" MinWidth="80">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding ReleasedDate}" ToolTip="{Binding LatestTip}" Style="{StaticResource SoftText}"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="215" CanUserSort="False" CanUserResize="False">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <DockPanel IsEnabled="{Binding Idle}">
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource IconLink}" Click="ReadMore_Click" ToolTip="{Binding ReadMoreTip}"
+                                                AutomationProperties.Name="Read more">
+                                            <TextBlock Text="&#xE8A7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"/>
+                                        </Button>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource IconLink}" Click="Uninstall_Click" ToolTip="{Binding UninstallTip}"
+                                                AutomationProperties.Name="Uninstall" Visibility="{Binding ShowUninstall, Converter={StaticResource B2V}}">
+                                            <TextBlock Text="&#xE74D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"/>
+                                        </Button>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Style="{StaticResource SmallAccentButton}" Content="{Binding PrimaryText}" ToolTip="{Binding PrimaryTip}"
+                                                    Click="Primary_Click" Visibility="{Binding HasPrimary, Converter={StaticResource B2V}}"/>
+                                            <Button Style="{StaticResource SmallButton}" Content="Launch" ToolTip="{Binding LaunchTip}" Click="Launch_Click"
+                                                    Visibility="{Binding ShowLaunch, Converter={StaticResource B2V}}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+
+            <!-- Icons, on a panel like the Start menu -->
+            <ScrollViewer x:Name="IconPane" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <Border Margin="24,0,24,24" MaxWidth="1100" VerticalAlignment="Top" Padding="18,16" CornerRadius="8" Background="{DynamicResource StoreSurface}"
+                        BorderBrush="{DynamicResource StoreLine}" BorderThickness="1">
+                    <ItemsControl x:Name="Tiles" ItemTemplate="{StaticResource TileTemplate}" Focusable="False">
                         <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><local:CardGrid MinColumnWidth="290" Gap="12"/></ItemsPanelTemplate>
+                            <ItemsPanelTemplate><local:CardGrid MinColumnWidth="122" Gap="4"/></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
-
-                    <TextBlock x:Name="EmptyText" Visibility="Collapsed" Margin="0,40,0,0" HorizontalAlignment="Center"
-                               FontSize="14" Foreground="{DynamicResource StoreInkSoft}"/>
-                </StackPanel>
+                </Border>
             </ScrollViewer>
+
+            <TextBlock x:Name="EmptyText" Grid.Row="1" Visibility="Collapsed" Margin="0,40,0,0" HorizontalAlignment="Center"
+                       VerticalAlignment="Top" FontSize="14" Foreground="{DynamicResource StoreInkSoft}"/>
         </Grid>
 
         <!-- Status line -->

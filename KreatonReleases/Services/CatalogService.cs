@@ -72,16 +72,43 @@ public sealed class CatalogService : IDisposable
         return new Catalog(header, entries);
     }
 
-    /// <summary>The icon from the cache; downloaded when missing, or when online and more than a week old.</summary>
+    /// <summary>
+    /// Icons for programs the page has no card for: images/&lt;repository&gt;.png beside the page, in lower case.
+    /// A program without such a picture is left out.
+    /// </summary>
+    public async Task<Dictionary<string, string>> PlainIconsAsync(string pageUrl, IEnumerable<string> repos, bool online, CancellationToken ct)
+    {
+        var icons = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var baseUri = new Uri(pageUrl);
+        await Parallel.ForEachAsync(repos, new ParallelOptions { MaxDegreeOfParallelism = 6, CancellationToken = ct }, async (repo, token) =>
+        {
+            if (await IconAsync(PlainIcon(baseUri, repo), online, token).ConfigureAwait(false) is not { } file) return;
+            lock (icons) icons[repo] = file;
+        }).ConfigureAwait(false);
+        return icons;
+    }
+
+    internal static Uri PlainIcon(Uri page, string repo) => new(page, $"images/{repo.ToLowerInvariant()}.png");
+
+    /// <summary>The icon from the cache; when online, the site is asked whether it has a newer one, at most every ten minutes.</summary>
     async Task<string?> IconAsync(Uri url, bool online, CancellationToken ct)
     {
         var file = Path.Combine(ImageFolder, Path.GetFileName(url.LocalPath));
         bool have = File.Exists(file);
-        if (have && (!online || File.GetLastWriteTimeUtc(file) > DateTime.UtcNow.AddDays(-7))) return file;
+        if (have && (!online || File.GetLastWriteTimeUtc(file) > DateTime.UtcNow.AddMinutes(-10))) return file;
         if (!online) return null;
         try
         {
-            var bytes = await _http.GetByteArrayAsync(url, ct).ConfigureAwait(false);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            if (have) request.Headers.IfModifiedSince = File.GetLastWriteTimeUtc(file);
+            using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.NotModified)
+            {
+                File.SetLastWriteTimeUtc(file, DateTime.UtcNow);
+                return file;
+            }
+            response.EnsureSuccessStatusCode();
+            var bytes = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
             Directory.CreateDirectory(ImageFolder);
             await File.WriteAllBytesAsync(file, bytes, ct).ConfigureAwait(false);
             return file;

@@ -14,6 +14,11 @@ public sealed class AppSettings
     public bool ShowAll { get; set; }
     /// <summary>The card order: Store, Name, Newest or State.</summary>
     public string SortBy { get; set; } = "Store";
+    /// <summary>How the apps are shown: Cards, List or Icons.</summary>
+    public string View { get; set; } = "Cards";
+    /// <summary>The list's order: the property behind a column of it.</summary>
+    public string ListSort { get; set; } = "Title";
+    public bool ListDescending { get; set; }
 
     public static string DataDir { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KreatonReleases");

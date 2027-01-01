@@ -39,14 +39,17 @@ public partial class MainWindow : Window
 
         _view = CollectionViewSource.GetDefaultView(_items);
         _view.Filter = FilterItem;
-        Cards.ItemsSource = _view;
         SortBox.SelectedItem = SortBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == _settings.SortBy)
                                ?? SortBox.Items[0];
-        ApplySort();
+        var start = _settings.View switch { "List" => ViewList, "Icons" => ViewIcons, _ => ViewCards };
+        start.IsChecked = true;
 
         InputBindings.Add(new KeyBinding(new RelayCommand(() => { SearchBox.Focus(); SearchBox.SelectAll(); }), Key.F, ModifierKeys.Control));
         InputBindings.Add(new KeyBinding(new RelayCommand(async () => await RefreshAsync()), Key.F5, ModifierKeys.None));
         InputBindings.Add(new KeyBinding(new RelayCommand(() => About_Click(this, new RoutedEventArgs())), Key.F1, ModifierKeys.None));
+        InputBindings.Add(new KeyBinding(new RelayCommand(() => ViewCards.IsChecked = true), Key.D1, ModifierKeys.Control));
+        InputBindings.Add(new KeyBinding(new RelayCommand(() => ViewList.IsChecked = true), Key.D2, ModifierKeys.Control));
+        InputBindings.Add(new KeyBinding(new RelayCommand(() => ViewIcons.IsChecked = true), Key.D3, ModifierKeys.Control));
         SearchBox.KeyDown += (_, e) => { if (e.Key == Key.Escape) SearchBox.Clear(); };
     }
 
@@ -107,12 +110,20 @@ public partial class MainWindow : Window
             // Re-use existing card objects so running operations keep their state.
             var byName = _items.ToDictionary(i => i.Repo, StringComparer.OrdinalIgnoreCase);
             var registry = InstalledApps.ScanRegistry();
+            Dictionary<string, string> plainIcons;
+            try
+            {
+                plainIcons = await _catalog.PlainIconsAsync(_settings.CatalogUrl,
+                    m.Entries.Select(x => x.Repo.Name).Where(n => !catalog.Entries.ContainsKey(n)), !result.FromCache, ct);
+            }
+            catch (OperationCanceledException) { return false; }
+            catch (Exception) { plainIcons = []; }
             var rows = new List<PackageItem>();
             foreach (var entry in m.Entries)
             {
                 var it = byName.TryGetValue(entry.Repo.Name, out var existing) ? existing : new PackageItem(entry.Repo);
                 it.Apply(entry.Release);
-                it.ApplyCard(catalog.Entries.GetValueOrDefault(entry.Repo.Name));
+                it.ApplyCard(catalog.Entries.GetValueOrDefault(entry.Repo.Name), plainIcons.GetValueOrDefault(entry.Repo.Name));
                 if (!it.Busy) it.Installed = InstalledApps.Detect(it, registry);
                 it.ApplyInstalledIcon();
                 it.RaiseAll();
@@ -159,11 +170,47 @@ public partial class MainWindow : Window
         }
     }
 
-    void Launch_Click(object sender, RoutedEventArgs e)
+    void Launch_Click(object sender, RoutedEventArgs e) => Launch(ItemOf(sender));
+
+    void Launch(PackageItem it)
     {
-        var it = ItemOf(sender);
         try { _installer.Launch(it); }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Could not launch " + it.Title, MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    /// <summary>An icon: starts the app, or offers to install it when it isn't there yet.</summary>
+    void Tile_Click(object sender, RoutedEventArgs e)
+    {
+        var it = ItemOf(sender);
+        if (it.Busy) return;
+        if (it.IsSelf) About_Click(sender, e);
+        else if (it.ShowLaunch) Launch(it);
+        else if (it.Primary == PrimaryAction.Install)
+        {
+            if (MessageBox.Show(this, $"{it.Title} is not installed. Install it now?", "Kreaton Releases",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                Primary_Click(sender, e);
+        }
+    }
+
+    void Row_DoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        // Not a double-click on one of the buttons in the row
+        for (var d = e.OriginalSource as DependencyObject; d is System.Windows.Media.Visual && d != sender; d = System.Windows.Media.VisualTreeHelper.GetParent(d))
+            if (d is Button) return;
+        LaunchRow(ItemOf(sender));
+    }
+
+    void AppList_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || e.OriginalSource is Button || AppList.SelectedItem is not PackageItem it) return;
+        LaunchRow(it);
+        e.Handled = true;
+    }
+
+    void LaunchRow(PackageItem it)
+    {
+        if (it is { ShowLaunch: true, Busy: false }) Launch(it);
     }
 
     async void Uninstall_Click(object sender, RoutedEventArgs e)
@@ -283,8 +330,56 @@ public partial class MainWindow : Window
         ApplySort();
     }
 
+    // ------------------------------------------------------------------ cards, list or icons
+
+    void View_Checked(object sender, RoutedEventArgs e)
+    {
+        bool list = sender == ViewList, icons = sender == ViewIcons;
+        _settings.View = list ? "List" : icons ? "Icons" : "Cards";
+        _settings.Save();
+        // Only the view on screen is connected to the apps, so the other two cost nothing
+        Cards.ItemsSource = list || icons ? null : _view;
+        AppList.ItemsSource = list ? _view : null;
+        Tiles.ItemsSource = icons ? _view : null;
+        Scroller.Visibility = list || icons ? Visibility.Collapsed : Visibility.Visible;
+        ListPane.Visibility = list ? Visibility.Visible : Visibility.Collapsed;
+        IconPane.Visibility = icons ? Visibility.Visible : Visibility.Collapsed;
+        SortPanel.Visibility = list ? Visibility.Collapsed : Visibility.Visible;   // the list has its column headers
+        ApplySort();
+        Refilter();
+    }
+
+    /// <summary>Released, sort and view stand beside the filters, and above them when the window is too narrow for both.</summary>
+    void Filters_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        DockPanel.SetDock(OrderPanel, e.NewSize.Width < 1090 ? Dock.Top : Dock.Right);
+
+    /// <summary>A click on a column header: sort by it, and turn the order around the next time.</summary>
+    void AppList_Sorting(object sender, DataGridSortingEventArgs e)
+    {
+        e.Handled = true;
+        _settings.ListDescending = _settings.ListSort == e.Column.SortMemberPath && !_settings.ListDescending;
+        _settings.ListSort = e.Column.SortMemberPath;
+        _settings.Save();
+        ApplySort();
+    }
+
+    void ApplyListSort()
+    {
+        var column = AppList.Columns.FirstOrDefault(c => c.CanUserSort && c.SortMemberPath == _settings.ListSort) ?? AppList.Columns[0];
+        var direction = _settings.ListDescending ? ListSortDirection.Descending : ListSortDirection.Ascending;
+        using (_view.DeferRefresh())
+        {
+            _view.SortDescriptions.Clear();
+            _view.SortDescriptions.Add(new SortDescription(column.SortMemberPath, direction));
+            if (column.SortMemberPath != nameof(PackageItem.Title))
+                _view.SortDescriptions.Add(new SortDescription(nameof(PackageItem.Title), ListSortDirection.Ascending));
+        }
+        foreach (var c in AppList.Columns) c.SortDirection = c == column ? direction : null;
+    }
+
     void ApplySort()
     {
+        if (ViewList.IsChecked == true) { ApplyListSort(); return; }
         var by = (SortBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "Store";
         using (_view.DeferRefresh())
         {
@@ -344,6 +439,8 @@ public partial class MainWindow : Window
         RebuiltText.Text = _generated is { } g ? $"App list rebuilt {g.LocalDateTime:d MMM yyyy HH:mm}" : "";
 
         bool none = _view.IsEmpty && _items.Count > 0;
+        ListPane.Visibility = ViewList.IsChecked == true && !none ? Visibility.Visible : Visibility.Collapsed;
+        IconPane.Visibility = ViewIcons.IsChecked == true && !none ? Visibility.Visible : Visibility.Collapsed;
         EmptyText.Visibility = none ? Visibility.Visible : Visibility.Collapsed;
         EmptyText.Text = !string.IsNullOrWhiteSpace(SearchBox.Text) ? $"Nothing matches “{SearchBox.Text.Trim()}”."
             : _tag != null ? $"Nothing tagged “{_tag}” here."
