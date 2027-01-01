@@ -28,6 +28,22 @@ public sealed class RenameTests : IDisposable
     }
 
     [Fact]
+    public void A_lone_Update_exe_under_the_new_name_does_not_hide_the_app_in_its_old_folder()
+    {
+        var dir = Folder("OldTestApp");
+        File.WriteAllText(Path.Combine(dir, "Update.exe"), "");
+        File.WriteAllText(Path.Combine(Folder(@"OldTestApp\current"), "sq.version"), "<metadata><version>1.1.1</version></metadata>");
+        File.WriteAllText(Path.Combine(Folder("RenamedTestApp"), "Update.exe"), "");
+        var app = new PackageItem(new RepoInfo("RenamedTestApp", null, null, "https://github.com/kreaton/RenamedTestApp"));
+        var entry = new UninstallEntry("RenamedTestApp", "Renamed Test App", "1.1.1", null, null, false, InstallLocation: dir);
+
+        var found = InstalledApps.Detect(app, [entry], _root);
+
+        Assert.Equal(("1.1.1", dir), (found!.Version, found.Dir));
+        Assert.Null(InstalledApps.Detect(app, [], _root));
+    }
+
+    [Fact]
     public void Settings_and_portable_apps_move_from_Kreaton_Packages_once()
     {
         string old = Folder("old"), now = Path.Combine(_root, "new");

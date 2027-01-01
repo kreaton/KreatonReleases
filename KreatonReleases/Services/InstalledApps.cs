@@ -51,16 +51,19 @@ public static class InstalledApps
 
     static string Norm(string s) => new(s.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
 
-    public static InstalledInfo? Detect(PackageItem p, List<UninstallEntry> registry)
+    public static InstalledInfo? Detect(PackageItem p, List<UninstallEntry> registry) => Detect(p, registry, LocalAppData);
+
+    internal static InstalledInfo? Detect(PackageItem p, List<UninstallEntry> registry, string localAppData)
     {
         var ids = new[] { p.PackId, p.Repo }.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
         foreach (var id in ids)
         {
             // 1) Velopack per-user install: %LocalAppData%\{packId}\Update.exe
-            var vdir = Path.Combine(LocalAppData, id);
+            // A renamed app can have an Update.exe under its new name while it is still installed in its old folder (see 3).
+            var vdir = Path.Combine(localAppData, id);
             var upd = Path.Combine(vdir, "Update.exe");
-            if (File.Exists(upd))
+            if (IsVelopackInstall(vdir))
                 return new InstalledInfo(InstallKind.Velopack, ReadSqVersion(vdir), vdir, upd);
 
             // 2) Portable copy that this tool extracted itself
@@ -78,11 +81,11 @@ public static class InstalledApps
             if (e == null) continue;
             // Velopack registers under its pack id, which can differ from the repo name: use its own folder then.
             // An app that was renamed by an update stays in the folder it was first installed in.
-            foreach (var vdir in new[] { e.InstallLocation, Path.Combine(LocalAppData, e.KeyName) })
+            foreach (var vdir in new[] { e.InstallLocation, Path.Combine(localAppData, e.KeyName) })
             {
                 if (string.IsNullOrWhiteSpace(vdir)) continue;
                 var upd = Path.Combine(vdir, "Update.exe");
-                if (File.Exists(upd) && File.Exists(Path.Combine(vdir, "current", "sq.version")))
+                if (IsVelopackInstall(vdir))
                     return new InstalledInfo(InstallKind.Velopack, ReadSqVersion(vdir) ?? e.Version, vdir, upd);
             }
             return new InstalledInfo(InstallKind.Registry, e.Version, e.InstallLocation, null,
@@ -104,6 +107,10 @@ public static class InstalledApps
         }
         catch { return null; }
     }
+
+    /// <summary>True if the folder holds the program itself, not only an Update.exe.</summary>
+    static bool IsVelopackInstall(string vdir) =>
+        File.Exists(Path.Combine(vdir, "Update.exe")) && File.Exists(Path.Combine(vdir, "current", "sq.version"));
 
     static string? ReadSqVersion(string vdir)
     {
