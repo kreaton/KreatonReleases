@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="KreatonReleases.Tests/KreatonReleases.Tests.csproj" />
+  <Project Path="KreatonReleases/KreatonReleases.csproj" />
+</Solution>

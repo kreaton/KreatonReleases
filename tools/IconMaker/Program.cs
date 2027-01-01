@@ -3,9 +3,9 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-// The Kreaton Packages icon: a walnut bookcase, its shelves holding books and app boxes in the store page's card
+// The Kreaton Releases icon: a walnut bookcase, its shelves holding books and app boxes in the store page's card
 // colours, one of them a gold box with the install arrow.
-// Usage, from the repository root: dotnet run --project tools/IconMaker -- KreatonPackages
+// Usage, from the repository root: dotnet run --project tools/IconMaker -- KreatonReleases
 internal static class Program
 {
     [STAThread]
@@ -18,7 +18,7 @@ internal static class Program
         int[] sizes = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256];
         var frames = sizes.Select(s => (Size: s, Bitmap: Render(s))).ToList();
         WriteIco(Path.Combine(assets, "app.ico"), frames);
-        WritePng(Path.Combine(assets, "kreatonpackages.png"), Render(176));   // the store page's icon size
+        WritePng(Path.Combine(assets, "kreatonreleases.png"), Render(176));   // the store page's icon size
         WritePng(Path.Combine(assets, "icon-512.png"), Render(512));
         Console.WriteLine($"Wrote app.ico ({string.Join(", ", sizes)}) and the PNGs in {assets}");
         return 0;
